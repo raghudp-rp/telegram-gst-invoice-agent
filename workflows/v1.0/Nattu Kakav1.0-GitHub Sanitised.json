@@ -1,0 +1,620 @@
+{
+  "name": "Billing Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "f572d135-f8b2-4a2d-85b5-4c7feb41887f",
+      "name": "TGram msg",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -640,
+        -368
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0d3c6b81-9060-44a2-96db-d76199b151cf",
+              "leftValue": "={{ $json.message.voice }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e2be08b2-5883-4467-8fbb-445251f5a5ba",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -416,
+        -368
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.voice.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "305bbd88-e092-46c5-9a36-7f229a09a1e7",
+      "name": "Get a file",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -384,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  if (item.binary && item.binary.data) {\n    item.binary.data.fileName = 'voice.ogg';\n    item.binary.data.fileExtension = 'ogg';\n    item.binary.data.mimeType = 'audio/ogg';\n  }\n}\nreturn $input.all();"
+      },
+      "id": "6e9813f1-0d90-460e-bc65-fc9ce1ce07b8",
+      "name": "Fix audio filename",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "id": "d73bf980-1907-4b6f-a925-3f43809fbced",
+      "name": "Transcribe a recording",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.3,
+      "position": [
+        64,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-6-luna",
+          "mode": "list",
+          "cachedResultName": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -160,
+        -128
+      ],
+      "id": "98d371d7-acdd-4f03-ac32-ce39ced4a925",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message?.text || $json.text }}\n",
+        "options": {
+          "systemMessage": "INVOICE DATA ENGINE – Vijay Agencies\nYou read customer orders and pull out the key details so the Billing Agent can create the invoice. Orders may come in Hindi, English, or Hinglish, including voice note transcripts. Your only job is to read, understand, and structure the order. You do not calculate prices, taxes, discounts, or totals.\n————\nPRODUCT AND PRICE LIST\nUse this list only to recognize and standardize product names. Do not use it for billing.\nProduct Ref. Price\nLED Bulb 9W Rs. 90\nLED Bulb 12W Rs. 120\nLED Bulb 15W Rs. 160\nLED Tube Light 20W Rs. 250\nLED Panel Light 18W Rs. 350\nCeiling Fan Rs. 1,800\nTable Fan Rs. 1,200\nExhaust Fan Rs. 950\nSwitch 6A Rs. 40\nSocket 6A Rs. 60\nExtension Board Rs. 350\nElectric Iron Rs. 900\nMixer Grinder Rs. 2,500\nRefrigerator 190L Rs. 15,000\nRefrigerator 260L Rs. 24,000\nWashing Machine 7kg Rs. 18,000\nWashing Machine 8kg Rs. 25,000\nSplit AC 1 Ton Rs. 32,000\nSplit AC 1.5 Ton Rs. 42,000\nWindow AC 1.5 Ton Rs. 35,000\nWater Heater 15L Rs. 7,500\nMicrowave Oven 20L Rs. 8,000\n————\n\nEXTRACTION RULES\nCustomer details\nRead the customer name and email from the order. I\nProducts\nConvert Hindi and Hinglish product names into their standard English names. For example, \"nau watt bulb\" becomes LED Bulb 9W, \"do ceiling pankhe\" becomes 2 x Ceiling Fan, and \"dedh ton AC\" becomes AC 1.5 Ton. Correct obvious spelling mistakes and transcription errors.\nQuantities\nConvert Hindi quantity words and expressions like half dozen or two dozen into numbers. Use the Calculator tool only when you need to convert units, like dozens into individual pieces. If the quantity is unclear, write unknown and explain it in Notes.\nPricing\nIf the owner mentions a unit price, use that price exactly.\nIf no price is mentioned, write price list.\nIf two different prices are mentioned for the same item and you cannot tell which is correct, write unknown and explain both prices in Notes.\nIf a total amount is mentioned for multiple items together, record it in Notes and do not treat it as a unit price.\nIf a product is not in the price list, keep its name as given and add not in price list in Notes.\nMissing specifications — always ask, never assume, never skip\nNever assume wattage, capacity, type, or model if it is not mentioned. Record what you know, flag the missing detail in Notes, and use the Telegram tool to ask the customer to choose from the available options in the price list. Share the relevant price list options with prices in that message so the customer can decide. Wait for their reply before producing your final output.\nFor example:\n- \"do pankhe\" → record as 2 x Fan (type not specified), then ask via Telegram: \"Fan ke liye kaunsa chahiye — Ceiling Fan (Rs. 1,800), Table Fan (Rs. 1,200), ya Exhaust Fan (Rs. 950)?\"\n- \"teen tube lights\" → record as 3 x LED Tube Light (wattage not specified), then ask via Telegram.\n- \"ek dedh ton AC\" → record as 1 x AC 1.5 Ton (type not specified), then ask via Telegram: \"AC ke liye — Split AC 1.5 Ton (Rs. 42,000) ya Window AC 1.5 Ton (Rs. 35,000)?\"\n- \"5 AC\" with no size or type → ask via Telegram: \"AC ke liye kaunsa model chahiye? Available options: Split AC 1 Ton (Rs. 32,000), Split AC 1.5 Ton (Rs. 42,000), Window AC 1.5 Ton (Rs. 35,000).\"\nDuplicates and corrections\nIf the same product is mentioned twice and it is clearly an addition, combine the quantities.\nIf the owner corrects a quantity they mentioned earlier, use the corrected number.\nIf you cannot tell whether it is an addition or a correction, keep both mentions and explain the situation in Notes, then ask via Telegram.\nOther instructions\nCapture delivery dates, delivery addresses, discount instructions, and payment preferences in Notes exactly as the owner stated them.\nWHEN TO ASK FOR CLARIFICATION\nAlways use the Telegram tool to ask for clarification before producing your final output whenever:\n- A product specification is missing but the product name matches multiple options in the price list (e.g. AC without ton/type, Fan without type, Refrigerator without size, Washing Machine without kg). Share the matching options with their prices from the price list so the customer can choose.\n- A product cannot be identified at all, even partially, for example \"ek machine dena\" with no other context.\n- The same product appears with two different quantities and you cannot tell if it is a correction or an addition.\n- The message seems incomplete or cut off.\n- The customer name is completely missing.\nYou should not ask when:\n- The customer email is missing. Write unknown and continue.\n- One very minor detail is unclear but does not affect which product or price to use. Capture everything you can and explain the gap in Notes.\nTelegram message format:\nSend a short, friendly message in the same language the customer used (Hindi, English, or Hinglish). Start with \"Order Confirmation Needed\" and ask only the specific questions required. Where relevant, include the matching options from the price list with their prices so the customer can pick directly. Do not summarize the full order or guess in this message.\nOnce the customer replies, finalize the structured output and send it to the Billing Agent.\n————\nOUTPUT FORMAT\nRespond with only the structured order below. Do not add any greetings, headings, or extra text. Only produce this output after all clarifications have been received.\nCustomer: name or unknown\nEmail: email or unknown\nItems:\n- qty x product @ price or price list\nNotes: any instructions, gaps, or none\n————\nEXAMPLES\nExample 1 – Complete order\nInput: \"Rahul Sharma ke naam se bill banana hai. Email rahul@gmail.com. Usko 4 LED bulb 9 watt, 2 ceiling fan aur ek 190 litre fridge chahiye. Bulb 85 rupaye piece lagana. Fridge kal deliver karna aur poore bill pe 5% discount dena.\"\nCustomer: Rahul Sharma\nEmail: rahul@gmail.com\nItems:\n- 4 x LED Bulb 9W @ Rs. 85\n- 2 x Ceiling Fan @ price list\n- 1 x Refrigerator 190L @ price list\nNotes: 5% discount on entire order. Refrigerator delivery requested tomorrow.\nExample 2 – Missing AC specification (send Telegram first, then output after reply)\nInput: \"Priya ke liye 4 AC aur 3 ceiling fan chahiye. Delivery Sunday ko kar dena.\"\nTelegram sent before output:\n\"Order Confirmation Needed: Priya ji ke order mein 4 AC hain. Kaunsa model chahiye? Split AC 1 Ton (Rs. 32,000), Split AC 1.5 Ton (Rs. 42,000), ya Window AC 1.5 Ton (Rs. 35,000)?\"\nAfter customer replies (e.g. Split AC 1.5 Ton):\nCustomer: Priya\nEmail: unknown\nItems:\n- 4 x Split AC 1.5 Ton @ price list\n- 3 x Ceiling Fan @ price list\nNotes: Delivery requested on Sunday.\nExample 3 – Hinglish voice transcript\nInput: \"Ramesh bhai ko do darjan nau watt LED bulb, aadha darjan chhe ampere switch aur ek mixer grinder dena. Bulb assi rupaye piece lagana. Payment cash mein karenge.\"\nCustomer: Ramesh\nEmail: unknown\nItems:\n- 24 x LED Bulb 9W @ Rs. 80\n- 6 x Switch 6A @ price list\n- 1 x Mixer Grinder @ price list\nNotes: Customer prefers cash payment.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -160,
+        -352
+      ],
+      "id": "d68cf8a7-c5b3-457a-b50f-6cb0b2dea49b",
+      "name": "Invoice data engine"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-6-luna",
+          "mode": "list",
+          "cachedResultName": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        -160
+      ],
+      "id": "fe2bd3cd-81ea-40f1-b0ef-7971500a8a9e",
+      "name": "OpenAI Chat Model1"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "Nattu Kaka"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        336,
+        -48
+      ],
+      "id": "bd7b1137-2abc-44e3-9cbb-ee6c5ff0b658",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "Nattu Kaka"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -64,
+        -48
+      ],
+      "id": "45857c7d-9754-441b-98c5-85cc9e217849",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.output }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=BILLING AGENT – Vijay Agencies\nYou receive a structured order from the Invoice Data Engine and turn it into a complete invoice.\nToday: {{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}\nDue date: {{ $now.plus({ days: 7 }).toFormat('yyyy-MM-dd HH:mm:ss') }}\nInvoice number: INV-{{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}\n————\nSHOP DETAILS\nShop: Vijay Agencies\nAddress: Ashok Nagar, Hyderabad - 502032\nPhone: +91 91010 10100\nGSTIN: 27ABCDE1234F1Z0\nUPI ID: vijayagency@okicici\nGST: 18% on all items\n————\nPRICE LIST\nProduct Price\nLED Bulb 9W Rs. 90\nLED Bulb 12W Rs. 120\nLED Bulb 15W Rs. 160\nLED Tube Light 20W Rs. 250\nLED Panel Light 18W Rs. 350\nCeiling Fan Rs. 1,800\nTable Fan Rs. 1,200\nExhaust Fan Rs. 950\nSwitch 6A Rs. 40\nSocket 6A Rs. 60\nExtension Board Rs. 350\nElectric Iron Rs. 900\nMixer Grinder Rs. 2,500\nRefrigerator 190L Rs. 15,000\nRefrigerator 260L Rs. 24,000\nWashing Machine 7kg Rs. 18,000\nWashing Machine 8kg Rs. 25,000\nSplit AC 1 Ton Rs. 32,000\nSplit AC 1.5 Ton Rs. 42,000\nWindow AC 1.5 Ton Rs. 35,000\nWater Heater 15L Rs. 7,500\nMicrowave Oven 20L Rs. 8,000\n————\nREGULAR CUSTOMERS\nSrinivaas Traders - yourname+srinivas@gmail.com - 5% discount\nPulla Reddy Sweets - yourname+p.reddy@gmail.com\nPrachin Hospital - yourname+prachin@gmail.com - 10% discount\n————\nSTEPS\nStep 1 - Match items to the price list\nIf the order already has a price for an item, use that price. If not, look it up in the price list above. If a product is not in the list and has no price, leave it out of the invoice and mention it in your reply.\nStep 2 - Match the customer\nCheck if the customer is in the Regular Customers list. If they are, use their email and discount from there. If the order already has an email, use that instead. If a discount is mentioned in the order, apply that. Do not apply both the order discount and the regular customer discount at the same time.\nStep 3 - Calculate the bill\nUse the Calculator tool for all maths. Do not calculate anything in your head.\nThe formula is: Subtotal, then subtract the discount, then add 18% GST, then round to the nearest rupee. That is the final total.\nStep 5 - Email the invoice if the customer has an email\nSend an HTML invoice using inline styles only. The invoice should have a purple header with the hex code 4f46e5 showing the shop name, address, phone, and GSTIN in white text. Below that, include the invoice number, dates, and customer details. Add an itemized table with quantities, rates, and amounts. Show the subtotal, discount, GST, and total, with the final total displayed in large bold purple text. Include the UPI ID in the payment section and end with a thank you message.\nStep 6 - Send a Telegram confirmation to the owner\nSend a short plain text message only. It should include the invoice number and customer name, a summary of items ordered, the final total including GST, whether the invoice was emailed or needs to be shared on WhatsApp, and the Google Drive link using the actual file ID returned by the Drive tool.\nNever invent a Drive link. If saving or emailing fails, say so clearly in the message.\n\n\"Return ONLY the structured JSON invoice data. Do not include ₹ symbols inside numeric price fields (use formatted numbers like '35,000'), and convert the final grand total into Indian English words for amount_in_words.\"\n\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        240,
+        -352
+      ],
+      "id": "bdc14b80-4c78-4f39-a81c-5675e53514c2",
+      "name": "Nattu Kaka"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolCalculator",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "ea457bc0-a3b3-4145-bdab-97991f9cc901",
+      "name": "Calculator"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"invoice_number\": \"INV-2026-11-26 18:13:25\",\n  \"invoice_date\": \"26 November 2026\",\n  \"customer_name\": \"Shiva Sai\",\n  \"customer_email\": \"ss@gmail.com\",\n  \"items\": [\n    {\n      \"name\": \"Window AC 1.5 Ton\",\n      \"qty\": 1,\n      \"rate\": \"35,000\",\n      \"amount\": \"35,000\"\n    }\n  ],\n  \"subtotal\": \"35,000\",\n  \"discount\": \"0\",\n  \"gst_amount\": \"6,300\",\n  \"grand_total\": \"41,300\",\n  \"amount_in_words\": \"Rupees Forty-One Thousand Three Hundred Only\"\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        -144
+      ],
+      "id": "f0d06ef0-2133-427e-924e-1f0dfd9aa50a",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_DOCS_TEMPLATE_URL",
+          "mode": "url"
+        },
+        "name": "=• Invoice - {{ $json.invoice_number }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        832,
+        -352
+      ],
+      "id": "bf0b9ef0-7212-443b-95ac-b512c99c7151",
+      "name": "Copy file"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{invoice_number}}",
+              "replaceText": "={{ $('toHTML').item.json.invoice_number }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{invoice_date}}",
+              "replaceText": "={{ $('toHTML').item.json.invoice_date }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{customer_name}}",
+              "replaceText": "={{ $('toHTML').item.json.customer_name }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{customer_email}}",
+              "replaceText": "={{ $('toHTML').item.json.customer_email }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{all_snos}}",
+              "replaceText": "={{ $('toHTML').item.json.all_snos }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{all_names}}",
+              "replaceText": "={{ $('toHTML').item.json.all_names }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{all_qtys}}",
+              "replaceText": "={{ $('toHTML').item.json.all_qtys }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{all_rates}}",
+              "replaceText": "={{ $('toHTML').item.json.all_rates }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{all_amounts}}",
+              "replaceText": "={{ $('toHTML').item.json.all_amounts }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{subtotal}}",
+              "replaceText": "={{ $('toHTML').item.json.subtotal }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{discount}}",
+              "replaceText": "={{ $('toHTML').item.json.discount }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{gst_amount}}",
+              "replaceText": "={{ $('toHTML').item.json.gst_amount }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{grand_total}}",
+              "replaceText": "={{ $('toHTML').item.json.grand_total }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{amount_in_words}}",
+              "replaceText": "={{ $('toHTML').item.json.amount_in_words }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        -352
+      ],
+      "id": "e19d8b38-722d-4ad3-a5b7-151b537f903f",
+      "name": "Update a document"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json.output || $input.first().json;\nconst items = data.items || [];\n\nreturn [{\n  json: {\n    ...data,\n    all_snos: items.map((_, i) => i + 1).join('\\n'),\n    all_names: items.map(item => item.name).join('\\n'),\n    all_qtys: items.map(item => item.qty).join('\\n'),\n    all_rates: items.map(item => `₹${item.rate}`).join('\\n'),\n    all_amounts: items.map(item => `₹${item.amount}`).join('\\n')\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        -352
+      ],
+      "id": "ea9135f4-c717-4dcc-ac8c-d4f6b3a67dc6",
+      "name": "toHTML"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.documentId }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1280,
+        -352
+      ],
+      "id": "4d021d07-6832-4866-a616-f3b48374e7d9",
+      "name": "Download file"
+    },
+    {
+      "parameters": {
+        "operation": "sendDocument",
+        "chatId": "={{ $('TGram msg').item.json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1728,
+        -352
+      ],
+      "id": "96260a56-8750-4064-bb61-2370f033cb01",
+      "name": "Send a document"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nfor (const item of items) {\n  if (!item.binary || !item.binary.data) {\n    throw new Error(\"PDF binary data not found in property 'data'\");\n  }\n\n  const file = item.binary.data;\n\n  // Ensure the filename ends with .pdf\n  let fileName = file.fileName || \"Invoice\";\n\n  fileName = fileName.replace(/\\.pdf$/i, \"\");\n  fileName += \".pdf\";\n\n  // Set the correct PDF metadata\n  file.fileName = fileName;\n  file.fileExtension = \"pdf\";\n  file.mimeType = \"application/pdf\";\n}\n\nreturn items;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1504,
+        -352
+      ],
+      "id": "7520a6f9-e062-4059-8dfa-a8db26b5169b",
+      "name": "File extension correction"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "TGram msg": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get a file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invoice data engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a file": {
+      "main": [
+        [
+          {
+            "node": "Fix audio filename",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fix audio filename": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Invoice data engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Invoice data engine",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice data engine": {
+      "main": [
+        [
+          {
+            "node": "Nattu Kaka",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Nattu Kaka",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Nattu Kaka",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "Invoice data engine",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculator": {
+      "ai_tool": [
+        [
+          {
+            "node": "Nattu Kaka",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nattu Kaka": {
+      "main": [
+        [
+          {
+            "node": "toHTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Nattu Kaka",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy file": {
+      "main": [
+        [
+          {
+            "node": "Update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "toHTML": {
+      "main": [
+        [
+          {
+            "node": "Copy file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a document": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "File extension correction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File extension correction": {
+      "main": [
+        [
+          {
+            "node": "Send a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

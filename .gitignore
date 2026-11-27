@@ -1,0 +1,36 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+*_credentials.json
+token.json
+
+# Local/editor/OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+
+# Python caches, should reusable Python utilities be added later
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local exports/backups
+private-backups/
+local-exports/
+
+# Original workflow export - keep local only
+workflows/v1.0/Nattu Kaka v1.0.json
