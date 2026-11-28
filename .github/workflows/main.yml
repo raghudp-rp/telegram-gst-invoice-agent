@@ -1,0 +1,51 @@
+
+name: Nattu Kaka CI
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+    branches:
+      - develop
+
+jobs:
+  validate:
+    name: Validate repository
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate workflow JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          files = list(Path("workflows").rglob("*.json"))
+          if not files:
+              print("No workflow JSON files found.")
+              raise SystemExit(0)
+
+          for file in files:
+              print(f"Checking {file}")
+              with file.open(encoding="utf-8") as f:
+                  data = json.load(f)
+
+              nodes = data.get("nodes", [])
+              ids = [node.get("id") for node in nodes if node.get("id")]
+
+              if len(ids) != len(set(ids)):
+                  raise ValueError(f"Duplicate node IDs found in {file}")
+
+              print(f"Valid JSON: {file} | Nodes: {len(nodes)}")
+
+          print("All workflow JSON checks passed.")
+          PY
