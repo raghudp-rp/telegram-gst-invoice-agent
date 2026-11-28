@@ -23,29 +23,82 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Validate workflow JSON
+      - name: Validate workflow JSON and structure
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
 
+          def find_targets(value):
+              if isinstance(value, dict):
+                  if isinstance(value.get("node"), str):
+                      yield value["node"]
+                  for child in value.values():
+                      yield from find_targets(child)
+              elif isinstance(value, list):
+                  for child in value:
+                      yield from find_targets(child)
+
           files = list(Path("workflows").rglob("*.json"))
+
           if not files:
-              print("No workflow JSON files found.")
-              raise SystemExit(0)
+              raise SystemExit("ERROR: No workflow JSON files found.")
 
           for file in files:
-              print(f"Checking {file}")
+              print(f"\nChecking: {file}")
+
               with file.open(encoding="utf-8") as f:
                   data = json.load(f)
 
-              nodes = data.get("nodes", [])
-              ids = [node.get("id") for node in nodes if node.get("id")]
+              nodes = data.get("nodes")
+
+              if not isinstance(nodes, list) or not nodes:
+                  raise ValueError(f"{file}: Missing or invalid nodes list")
+
+              ids = []
+              names = []
+
+              for index, node in enumerate(nodes):
+                  if not isinstance(node, dict):
+                      raise ValueError(f"{file}: Invalid node at index {index}")
+
+                  for field in ("id", "name", "type"):
+                      if not isinstance(node.get(field), str) or not node[field].strip():
+                          raise ValueError(
+                              f"{file}: Node {index} has missing or invalid {field}"
+                          )
+
+                  ids.append(node["id"])
+                  names.append(node["name"])
 
               if len(ids) != len(set(ids)):
-                  raise ValueError(f"Duplicate node IDs found in {file}")
+                  raise ValueError(f"{file}: Duplicate node IDs found")
 
-              print(f"Valid JSON: {file} | Nodes: {len(nodes)}")
+              if len(names) != len(set(names)):
+                  raise ValueError(f"{file}: Duplicate node names found")
 
-          print("All workflow JSON checks passed.")
+              connections = data.get("connections", {})
+
+              if not isinstance(connections, dict):
+                  raise ValueError(f"{file}: Invalid connections structure")
+
+              node_names = set(names)
+
+              for source, connection_data in connections.items():
+                  if source not in node_names:
+                      raise ValueError(
+                          f"{file}: Connection source '{source}' does not exist"
+                      )
+
+                  for target in find_targets(connection_data):
+                      if target not in node_names:
+                          raise ValueError(
+                              f"{file}: Connection target '{target}' does not exist"
+                          )
+
+              print(f"PASS: {len(nodes)} nodes validated")
+              print("PASS: Node IDs and names are unique")
+              print("PASS: Connection references are valid")
+
+          print("\nAll workflow validations passed.")
           PY
